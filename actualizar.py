@@ -86,6 +86,20 @@ PROVINCIAS = {"San José", "Alajuela", "Cartago", "Heredia"}
 def sirve(o):
     return o.get("cat") == "inmueble" and o.get("prov") in PROVINCIAS
 
+def de_linea(linea):
+    """Convierte una línea producida por extraer.js."""
+    ref, exp, finca, base, cur, fechas, prov, canton, m2, nat, grav, court, ok2 = linea.split("|")
+    u = nat.upper()
+    tipo = "Casa" if "CASA" in u else "Lote" if re.search("CONSTRUIR|LOTE|SOLAR", u) else "Finca"
+    fechas = [f for f in fechas.split(",") if f]
+    aviso = []
+    if len(fechas) < 3: aviso.append("No se leyeron las tres fechas.")
+    if fechas != sorted(fechas): aviso.append("Fechas no consecutivas.")
+    if ok2.strip() != "1": aviso.append("Segunda base no comprobada.")
+    return dict(ref=ref, exp=exp, finca=finca, base=float(base), cur=cur, dates=fechas, prov=prov, canton=canton,
+                m2=int(float(m2)), nat=nat, grav=grav or "Ver gravámenes en el edicto", court=court, cat="inmueble", type=tipo,
+                title=f"{tipo} en {canton or prov}", warn=aviso)
+
 def descarga(url=None):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -105,6 +119,14 @@ def descarga(url=None):
     return url, texto
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1].endswith(".psv"):   # salida de extraer.js: actualizar.py nuevos.psv URL
+        texto = Path(sys.argv[1]).read_text("utf-8")
+        if texto.lstrip().startswith("["):   # resultado de get_page_text guardado como JSON
+            texto = json.loads(texto)[0]["text"]
+        if "@@INI@@" not in texto or "@@FIN@@" not in texto: sys.exit("Texto incompleto. No se modificó nada.")
+        texto = texto.split("@@INI@@")[1].split("@@FIN@@")[0]
+        lineas = re.split(r"\s+(?=\d{10}\|)", texto.strip())
+        return guardar([de_linea(l.strip()) for l in lineas if l.strip()], sys.argv[2] if len(sys.argv) > 2 else PORTAL)
     if len(sys.argv) > 1 and Path(sys.argv[1]).is_file():   # texto guardado: actualizar.py boletin.txt URL
         texto = Path(sys.argv[1]).read_text("utf-8")
         url = sys.argv[2] if len(sys.argv) > 2 else PORTAL
@@ -115,6 +137,9 @@ def main():
     edictos = [f"{ref} " + re.sub(r"^\s*, publicaci[oó]n[^\n]*?de \d+", "", cuerpo)
                for cuerpo, ref in zip(trozos[::2], trozos[1::2])]
     nuevos = [o for o in map(analiza, edictos) if o and o["ref"]]
+    guardar(nuevos, url)
+
+def guardar(nuevos, url):
     if not nuevos: sys.exit("No se extrajo ningún remate. No se modificó nada.")
     leidos = len(nuevos)
     nuevos = [o for o in nuevos if sirve(o)]

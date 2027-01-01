@@ -1,15 +1,12 @@
-INSTALACION EN SU COMPUTADORA (Windows)
-1. Instale Python desde https://www.python.org/downloads/ (marque "Add python.exe to PATH").
-2. Descomprima esta carpeta, abra una terminal dentro de ella y ejecute:
-     py -m pip install -r requirements.txt
-     py -m playwright install chromium
-     py actualizar.py
-3. Abra index.html.
+Almoneda CR - remates de propiedades en San José, Alajuela, Cartago y Heredia.
 
-AUTOMATICO Y GRATUITO (GitHub)
-1. Cree una cuenta en https://github.com y un repositorio PUBLICO.
-2. Suba todo el contenido, incluida la carpeta .github.
-3. Settings > Pages > Deploy from a branch > main / root.
-4. Actions > Actualizar remates > Run workflow (primera prueba).
+Actualización diaria (lunes a viernes) mediante una tarea programada de Claude,
+usando Chrome en la computadora del usuario:
+ 1. Abrir el Boletín del Día en boletinjudicial.poder-judicial.go.cr
+ 2. Ejecutar extraer.js en la página del Boletín y guardar su texto.
+ 3. python3 actualizar.py texto.json URL_DEL_BOLETIN
+ 4. Subir index.html al repositorio.
 
-Revise cada ficha contra el edicto original. El programa puede leer mal un dato.
+El flujo de GitHub Actions (.github/workflows) está deshabilitado: el portal del
+Poder Judicial no entrega el contenido a navegadores automatizados sin interfaz.
+La extracción es automática: confirme cada dato en el Boletín Judicial.
