@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="bloq">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,12 +28,21 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--li
 .stat{text-align:left;width:100%}.stat:hover,.stat:focus-visible{border-color:var(--pri)}
 footer{margin-top:40px;border-top:1px solid var(--line);padding:18px 0}
 </style>
+<style>
+html.bloq body>:not(#gate){display:none!important}#gate{display:none}
+html.bloq #gate{display:block;max-width:340px;margin:12vh auto;padding:0 16px}
+#gate form{display:grid;gap:10px}#gate label{display:grid;gap:4px}
+</style>
 </head>
 <body>
+<div id="gate"><div class="c"><h2>Almoneda CR</h2><p class="m">Acceso solo para personas autorizadas.</p>
+<form id="gform"><label>Usuario<input id="gu" autocomplete="username" autocapitalize="none" required></label>
+<label>Contraseña<input id="gp" type="password" autocomplete="current-password" required></label>
+<button class="p">Ingresar</button><div class="a" id="gmsg" role="alert"></div></form></div></div>
 <header><div class="w"><nav id="nav"></nav></div></header>
 <div class="demo"><div class="w">Edictos del Boletín Judicial de 2026 con fechas de remate pendientes. Actualizado: 2027-01-01. Extracción automática: confirme cada dato y el estado del remate en el expediente.</div></div>
 <main class="w" id="app"></main>
-<footer><div class="w m">Almoneda CR — prototipo. La información es referencial y no constituye asesoría legal. Verifique siempre el edicto en el Boletín Judicial, el expediente y el Registro Nacional.</div></footer>
+<footer><div class="w m">Almoneda CR — prototipo. La información es referencial y no constituye asesoría legal. Verifique siempre el edicto en el Boletín Judicial, el expediente y el Registro Nacional. <button id="salir" type="button">Salir</button></div></footer>
 <dialog id="dlg"></dialog>
 <script>
 const $=s=>document.querySelector(s);
@@ -144,6 +153,18 @@ addEventListener("hashchange",()=>go(location.hash.slice(1)));
 const start=s=>{if(s.F)Object.assign(F,s.F);go(s.view||location.hash.slice(1))};
 window.claude?.hot?.snapshot(()=>({view,F}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+<script>
+(()=>{const H="2d46c93d739e405bc768efd54872db2f5e4bf4fb50358602e7346352f2d97ef4",K="almAcceso",r=document.documentElement;
+const abrir=()=>r.classList.remove("bloq");
+try{if(localStorage.getItem(K)===H)abrir()}catch(e){}
+document.getElementById("gform").addEventListener("submit",async e=>{e.preventDefault();
+ const t=document.getElementById("gu").value.trim().toLowerCase()+":"+document.getElementById("gp").value.trim();
+ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));
+ if([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")===H){try{localStorage.setItem(K,H)}catch(x){}abrir()}
+ else document.getElementById("gmsg").textContent="Usuario o contraseña incorrectos."});
+document.getElementById("salir").addEventListener("click",()=>{try{localStorage.removeItem(K)}catch(x){}location.reload()});
+})();
 </script>
 </body>
 </html>
