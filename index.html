@@ -25,6 +25,7 @@ nav button{border:0;background:none;white-space:nowrap;flex:none}nav button[aria
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}.row>input[type=search]{flex:1 1 220px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:560px;width:92%}dialog::backdrop{background:#0008}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+.stat{text-align:left;width:100%}.stat:hover,.stat:focus-visible{border-color:var(--pri)}
 footer{margin-top:40px;border-top:1px solid var(--line);padding:18px 0}
 </style>
 </head>
@@ -46,16 +47,18 @@ const fd=d=>d.toLocaleDateString("es-CR",{day:"numeric",month:"short",year:"nume
 const ord=n=>["","1.er","2.º","3.er"][n]+" remate";
 const iso=s=>fd(new Date(s+"T12:00"));
 let favs=new Set();try{favs=new Set(JSON.parse(localStorage.getItem("favs239")||"[]"))}catch(e){}
-const F={q:"",type:"",prov:"",max:"",n:"",sort:"date",fav:false};let view="inicio",shown=12;
+const F={q:"",type:"",prov:"",max:"",n:"",sort:"date",fav:false,prox:false};let view="inicio",shown=12;
 const VIEWS={inicio:"Inicio",lista:"Propiedades",calendario:"Calendario",guia:"Guía"};
 const card=o=>`<article class="c"><span class="tag">${o.type}</span>${o.warn.length?'<span class="tag a">Revisar</span>':""}
 <h3>${o.title}</h3><div class="pr">${money(o.base,o.cur)}</div><div class="m">${[o.prov,o.canton,o.finca&&"Finca "+o.finca,o.m2&&o.m2.toLocaleString("es-CR")+" m²"].filter(Boolean).join(" · ")}</div>
 <div class="a">1.er remate: ${fd(o.date)}</div><div class="row"><button class="p" data-open="${o.id}">Ver detalle</button><button data-fav="${o.id}" aria-pressed="${favs.has(o.id)}">${favs.has(o.id)?"★ Guardado":"☆ Guardar"}</button></div></article>`;
 const opts=(a,v,all)=>`<option value="">${all}</option>`+a.map(x=>`<option ${x==v?"selected":""}>${x}</option>`).join("");
 const crcv=o=>o.cur=="USD"?o.base*500:o.base;
+const hoy=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Costa_Rica"});
+const prox=o=>{const d=o.dates[0],h=hoy();return !!d&&d>=h&&d<=new Date(Date.parse(h)+30*864e5).toISOString().slice(0,10)};
 function results(){
  const q=F.q.toLowerCase();
- return DATA.filter(o=>(!F.fav||favs.has(o.id))&&(!F.prov||o.prov==F.prov)&&(!F.type||o.type==F.type)&&(!F.max||crcv(o)<=+F.max)&&`${o.title} ${o.prov} ${o.canton} ${o.exp} ${o.finca||""} ${o.plate||""}`.toLowerCase().includes(q))
+ return DATA.filter(o=>(!F.prox||prox(o))&&(!F.fav||favs.has(o.id))&&(!F.prov||o.prov==F.prov)&&(!F.type||o.type==F.type)&&(!F.max||crcv(o)<=+F.max)&&`${o.title} ${o.prov} ${o.canton} ${o.exp} ${o.finca||""} ${o.plate||""}`.toLowerCase().includes(q))
  .sort((a,b)=>F.sort=="low"?crcv(a)-crcv(b):F.sort=="high"?crcv(b)-crcv(a):F.sort=="new"?b.ref-a.ref:a.date-b.date)}
 function listing(){
  const r=results();
@@ -66,12 +69,13 @@ const filters=()=>`<div class="row"><input type="search" id="q" placeholder="Can
 <select id="max" aria-label="Precio máximo"><option value="">Sin precio máximo</option>${[1e7,3e7,6e7,1e8].map(v=>`<option value="${v}" ${F.max==v?"selected":""}>Hasta ₡${v/1e6} M aprox.</option>`).join("")}</select>
 <select id="sort" aria-label="Orden">${[["date","Fecha de remate"],["new","Recién publicados"],["low","Menor precio"],["high","Mayor precio"]].map(([v,t])=>`<option value="${v}" ${F.sort==v?"selected":""}>${t}</option>`).join("")}</select>
 <button data-favonly aria-pressed="${F.fav}">${F.fav?"★ Solo favoritos":"☆ Favoritos"}</button><button data-clear>Limpiar</button></div>`;
+const xbtn=()=>`<div class="row"><button class="p" data-xlsx>⬇ Exportar primer remate a Excel</button><span class="m" id="xmsg" role="status"></span></div>`;
 const P={
 inicio(){return `<section style="padding:28px 0"><h1>Encuentre remates judiciales en Costa Rica</h1><p class="m">Propiedades en San José, Alajuela, Cartago y Heredia.</p>
 <div class="row"><input type="search" id="home" placeholder="¿Dónde busca?" aria-label="Buscar"><button class="p" data-search>Buscar</button></div></section>
-<div class="grid">${[[DATA.length,"propiedades en remate"],[DATA.filter(o=>o.date<day(31)).length,"primeros remates en 30 días"]].map(([n,t])=>`<div class="c"><div class="pr">${n}</div>${t}</div>`).join("")}</div>
+<div class="grid">${[[DATA.length,"propiedades en remate","todas"],[DATA.filter(prox).length,"primeros remates en 30 días","prox"]].map(([n,t,k])=>`<button class="c stat" data-stat="${k}"><div class="pr">${n}</div>${t}<div class="m">Ver lista →</div></button>`).join("")}</div>${xbtn()}
 <h2>Próximos remates de propiedades</h2><div class="grid">${DATA.filter(o=>o.date>=day(-1)).sort((a,b)=>a.date-b.date).slice(0,6).map(card).join("")}</div>`},
-lista:()=>`<h2>Propiedades en remate</h2>${filters()}<div id="res"></div>`,
+lista:()=>`<h2>${F.prox?"Primeros remates en los próximos 30 días":"Propiedades en remate"}</h2>${filters()}${xbtn()}<div id="res"></div>`,
 calendario(){const g={};[...DATA].sort((a,b)=>a.date-b.date).forEach(o=>(g[o.date.toLocaleDateString("es-CR",{month:"long",year:"numeric"})]??=[]).push(o));
  return `<h2>Calendario de remates</h2>`+Object.entries(g).map(([m,a])=>`<h3>${m}</h3><div class="c">${a.map(o=>`<div class="row" style="margin:4px 0"><b style="width:90px">${o.date.getDate()}</b><button data-open="${o.id}">${o.title} — ${money(o.base,o.cur)}</button></div>`).join("")}</div>`).join("")},
 guia:()=>`<h2>Cómo participar</h2><ol class="c">${["Localice el edicto en el Boletín Judicial y anote expediente y despacho.","Revise el expediente judicial: gravámenes, anotaciones, servidumbres y condiciones.","Obtenga la certificación registral y el plano catastrado.","Inspeccione el entorno y confirme el estado de ocupación.","Consigne el depósito de participación (art. 159 CPC).","Asista al remate en el día y hora señalados.","Si resulta adjudicatario, pague el saldo dentro del tercer día; de lo contrario el remate se declara insubsistente.","Dé seguimiento a la aprobación, protocolización, inscripción y puesta en posesión."].map(x=>`<li>${x}</li>`).join("")}</ol>
@@ -82,12 +86,50 @@ function render(){
  $("#app").innerHTML=P[view]();
  if($("#res"))listing()}
 function go(v){view=VIEWS[v]?v:"inicio";shown=12;render();scrollTo(0,0)}
-function nav(v){Object.assign(F,{q:"",type:"",prov:"",max:"",n:"",fav:false});history.replaceState(null,"","#"+v);go(v)}
+function nav(v){Object.assign(F,{q:"",type:"",prov:"",max:"",n:"",fav:false,prox:false});history.replaceState(null,"","#"+v);go(v)}
 function detail(o){const b=[1,.75,.25];$("#dlg").innerHTML=`<h2>${o.title}</h2><p class="pr">${money(o.base,o.cur)}</p>${o.warn.map(w=>`<p class="a">⚠ ${w}</p>`).join("")}<table>${[["Expediente",o.exp||"No leído"],["Despacho",o.court],["Ubicación",[o.prov,o.canton].filter(Boolean).join(", ")],["Finca",o.finca],["Naturaleza",o.nat],["Área",o.m2&&o.m2+" m²"],["Gravámenes (extracto)",o.grav||"No leídos: revise el edicto"],["Referencia del edicto",o.ref]].filter(x=>x[1]).map(([a,c])=>`<tr><th>${a}</th><td>${c}</td></tr>`).join("")}</table>
 <h3>Señalamientos</h3><table><tr><th>Remate</th><th>Fecha</th><th>Base calculada</th></tr>${o.dates.map((d,i)=>`<tr><td>${ord(i+1)}</td><td>${iso(d)}</td><td>${money(o.base*b[i],o.cur)}</td></tr>`).join("")}</table>
 <p><a href="${SRC}" target="_blank" rel="noopener">Verificar en el Boletín Judicial N.° 239</a> (busque la referencia ${o.ref}).</p><div class="row"><button class="p" data-close>Cerrar</button></div>`;$("#dlg").showModal()}
-addEventListener("click",e=>{const t=e.target.closest("[data-view],[data-open],[data-fav],[data-more],[data-close],[data-search],[data-clear],[data-favonly],[data-theme-btn]");if(!t)return;const d=t.dataset;
- if("view" in d)nav(d.view);
+/* Excel (.xlsx) sin bibliotecas: ZIP sin compresión */
+const CRC=[...Array(256)].map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+const crc=b=>{let c=~0;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return ~c>>>0};
+function zip(files){const e=new TextEncoder(),out=[],dir=[];let off=0;
+ const h=(n,a)=>{const v=new DataView(new ArrayBuffer(n));a.forEach(([o,x,s])=>s==2?v.setUint16(o,x,true):v.setUint32(o,x,true));return new Uint8Array(v.buffer)};
+ for(const[name,text]of files){const n=e.encode(name),d=e.encode(text),c=crc(d);
+  const l=h(30,[[0,0x04034b50],[4,20,2],[6,0x800,2],[12,33,2],[14,c],[18,d.length],[22,d.length],[26,n.length,2]]);
+  dir.push(h(46,[[0,0x02014b50],[4,20,2],[6,20,2],[8,0x800,2],[14,33,2],[16,c],[20,d.length],[24,d.length],[28,n.length,2],[42,off]]),n);
+  out.push(l,n,d);off+=30+n.length+d.length}
+ const size=dir.reduce((t,x)=>t+x.length,0);
+ return new Blob([...out,...dir,h(22,[[0,0x06054b50],[8,files.length,2],[10,files.length,2],[12,size],[16,off]])],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
+const xml=v=>String(v??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function filas(){const base=view=="lista"?results():[...DATA],h=hoy();
+ return base.filter(o=>o.dates[0]>=h).sort((a,b)=>a.dates[0].localeCompare(b.dates[0]))}
+function libro(rows){
+ const cols=[["Fecha 1.er remate",18],["Provincia",12],["Cantón",18],["Tipo",9],["Finca",12],["Expediente",22],["Moneda",9],["Base 1.er remate",18],["Área m²",10],["Naturaleza",45],["Gravámenes (extracto)",60],["Despacho",55],["Referencia edicto",18],["Advertencias",30],["Fuente",60]];
+ const col=i=>String.fromCharCode(65+i);
+ const cell=(v,i,r,st)=>{const ref=col(i)+r,s=st?` s="${st}"`:"";return typeof v=="number"?`<c r="${ref}"${s}><v>${v}</v></c>`:`<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`};
+ const data=rows.map(o=>[Date.parse(o.dates[0])/864e5+25569,o.prov,o.canton,o.type,o.finca?String(o.finca):"",o.exp,o.cur=="USD"?"USD":"CRC",o.base,o.m2||"",o.nat,o.grav||"No leídos: revise el edicto",o.court,String(o.ref),o.warn.join(" "),o.src||SRC]);
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map(([,w],i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData><row r="1">${cols.map(([t],i)=>cell(t,i,1,1)).join("")}</row>${data.map((f,n)=>`<row r="${n+2}">${f.map((v,i)=>cell(v,i,n+2,i==0?2:i==7?3:0)).join("")}</row>`).join("")}</sheetData><autoFilter ref="A1:${col(cols.length-1)}${data.length+1}"/></worksheet>`;
+ const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",T="application/vnd.openxmlformats-officedocument.spreadsheetml",H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ return zip([
+ ["[Content_Types].xml",`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}.styles+xml"/></Types>`],
+ ["_rels/.rels",`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ["xl/workbook.xml",`${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Primer remate" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+ ["xl/_rels/workbook.xml.rels",`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+ ["xl/styles.xml",`${H}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+ ["xl/worksheets/sheet1.xml",sheet]])}
+const dl=window.claude?.use?window.claude.use("downloads"):null;
+async function exportar(){
+ const say=t=>{const m=$("#xmsg");if(m)m.textContent=t},rows=filas();
+ if(!rows.length)return say("No hay primeros remates pendientes con los filtros actuales.");
+ const blob=libro(rows),filename=`almoneda-primer-remate-${hoy()}.xlsx`,ok=`${rows.length} remates exportados.`;
+ if(dl){const d=await dl;if(!d)return say("La descarga no está disponible en esta vista.");
+  try{await d.save({filename,data:blob});say(ok)}catch(e){say("No se guardó el archivo.")}return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);say(ok)}
+addEventListener("click",e=>{const t=e.target.closest("[data-view],[data-open],[data-fav],[data-more],[data-close],[data-search],[data-clear],[data-favonly],[data-theme-btn],[data-stat],[data-xlsx]");if(!t)return;const d=t.dataset;
+ if("stat" in d){nav("lista");F.prox=d.stat=="prox";shown=1e4;render()}
+ else if("xlsx" in d)exportar();
+ else if("view" in d)nav(d.view);
  else if("open" in d)detail(DATA[d.open]);
  else if("close" in d)$("#dlg").close();
  else if("fav" in d){const id=+d.fav;favs.has(id)?favs.delete(id):favs.add(id);try{localStorage.setItem("favs239",JSON.stringify([...favs]))}catch(x){}const y=scrollY;render();scrollTo(0,y)}
