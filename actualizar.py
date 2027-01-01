@@ -88,7 +88,13 @@ def descarga(url=None):
             pag.goto(PORTAL, wait_until="networkidle", timeout=90000)
             url = pag.locator("a[href*='nexuspj'][href*='/document/']").first.get_attribute("href")
         pag.goto(url, wait_until="networkidle", timeout=120000)
-        pag.wait_for_function("document.body.innerText.includes('BOLET')", timeout=90000)
+        try:
+            pag.wait_for_function("document.body.innerText.includes('Referencia N')", timeout=90000)
+        except Exception:
+            print("DIAGNOSTICO título:", pag.title())
+            print("DIAGNOSTICO texto:", " ".join(pag.inner_text("body").split())[:600])
+            nav.close()
+            sys.exit("El portal no entregó el texto del boletín. No se modificó nada.")
         texto = pag.inner_text("body"); nav.close()
     return url, texto
 
