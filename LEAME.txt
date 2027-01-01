@@ -1,0 +1,15 @@
+INSTALACION EN SU COMPUTADORA (Windows)
+1. Instale Python desde https://www.python.org/downloads/ (marque "Add python.exe to PATH").
+2. Descomprima esta carpeta, abra una terminal dentro de ella y ejecute:
+     py -m pip install -r requirements.txt
+     py -m playwright install chromium
+     py actualizar.py
+3. Abra index.html.
+
+AUTOMATICO Y GRATUITO (GitHub)
+1. Cree una cuenta en https://github.com y un repositorio PUBLICO.
+2. Suba todo el contenido, incluida la carpeta .github.
+3. Settings > Pages > Deploy from a branch > main / root.
+4. Actions > Actualizar remates > Run workflow (primera prueba).
+
+Revise cada ficha contra el edicto original. El programa puede leer mal un dato.
