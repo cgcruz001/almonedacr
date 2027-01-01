@@ -71,6 +71,7 @@ def analiza(bloque):
         nat = busca(r"(?:la cual|que) es (?:terreno )?(?:NATURALEZA:? )?([^.]{3,90})", a)
         canton = busca(r"cant[oó]n:?\s*(?:\d+\s*-?\s*)?([A-ZÁÉÍÓÚÑ .]+?)(?=,| de la|;|\.)", a).title()
         prov = busca(r"provincia de (San Jos[eé]|Alajuela|Cartago|Heredia|Guanacaste|Puntarenas|Lim[oó]n)", a).title()
+        prov = prov or busca(r"partido de (San Jos[eé]|Alajuela|Cartago|Heredia|Guanacaste|Puntarenas|Lim[oó]n)", a).title()
         prov = {"San Jose": "San José", "Limon": "Limón"}.get(prov, prov)
         u = nat.upper()
         tipo = "Casa" if "CASA" in u else "Lote" if re.search("CONSTRUIR|LOTE|SOLAR", u) else "Finca"
@@ -79,6 +80,11 @@ def analiza(bloque):
                  title=f"{tipo} en {canton or prov or 'ubicación por confirmar'}")
     o["warn"] = aviso
     return o
+
+PROVINCIAS = {"San José", "Alajuela", "Cartago", "Heredia"}
+
+def sirve(o):
+    return o.get("cat") == "inmueble" and o.get("prov") in PROVINCIAS
 
 def descarga(url=None):
     from playwright.sync_api import sync_playwright
@@ -99,9 +105,19 @@ def descarga(url=None):
     return url, texto
 
 def main():
-    url, texto = descarga(sys.argv[1] if len(sys.argv) > 1 else None)
-    nuevos = [o for o in map(analiza, re.split(r"Referencia N°", texto)) if o and o["ref"]]
+    if len(sys.argv) > 1 and Path(sys.argv[1]).is_file():   # texto guardado: actualizar.py boletin.txt URL
+        texto = Path(sys.argv[1]).read_text("utf-8")
+        url = sys.argv[2] if len(sys.argv) > 2 else PORTAL
+    else:
+        url, texto = descarga(sys.argv[1] if len(sys.argv) > 1 else None)
+    # La "Referencia N°" va al FINAL de cada edicto.
+    trozos = re.split(r"Referencia N°:?\s*(\d{10})", texto)
+    edictos = [f"{ref} " + re.sub(r"^\s*, publicaci[oó]n[^\n]*?de \d+", "", cuerpo)
+               for cuerpo, ref in zip(trozos[::2], trozos[1::2])]
+    nuevos = [o for o in map(analiza, edictos) if o and o["ref"]]
     if not nuevos: sys.exit("No se extrajo ningún remate. No se modificó nada.")
+    leidos = len(nuevos)
+    nuevos = [o for o in nuevos if sirve(o)]
     db = sqlite3.connect(AQUI / "remates.db")
     db.execute("CREATE TABLE IF NOT EXISTS remates(clave TEXT PRIMARY KEY, datos TEXT)")
     def guarda(o):
@@ -117,7 +133,7 @@ def main():
     db.commit()
     hoy = dt.date.today().isoformat()
     todos = [json.loads(d) for (d,) in db.execute("SELECT datos FROM remates")]
-    vigentes = [o for o in todos if not o["dates"] or max(o["dates"]) >= hoy]
+    vigentes = [o for o in todos if sirve(o) and (not o["dates"] or max(o["dates"]) >= hoy)]
     for i, o in enumerate(vigentes): o["id"] = i
     html = AQUI / "index.html"
     datos = json.dumps(vigentes, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
@@ -128,7 +144,7 @@ def main():
                f'<div class="demo"><div class="w">Edictos del Boletín Judicial. Actualizado: {hoy}. '
                'Extracción automática: confirme cada dato en la fuente.</div></div>', s, flags=re.S)
     html.write_text(s, "utf-8")
-    print(f"{len(nuevos)} remates leídos, {len(vigentes)} vigentes en la página.")
+    print(f"{leidos} remates leídos, {len(nuevos)} propiedades en las cuatro provincias, {len(vigentes)} vigentes en la página.")
 
 if __name__ == "__main__":
     main()
